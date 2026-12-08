@@ -1,0 +1,27 @@
+
+# Java / Spring Boot
+backend/target/
+backend/.idea/
+backend/*.iml
+
+# React / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Environment files and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# IDE and OS files
+.vscode/
+.idea/
+*.log
+Thumbs.db
+.DS_Store
+
+Backend/job-portal-backend/uploads/
+Backend/job-portal-backend/target/

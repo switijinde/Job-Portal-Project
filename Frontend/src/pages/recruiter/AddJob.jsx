@@ -1,0 +1,356 @@
+
+import React, { useEffect, useState } from 'react';
+import api from '../../services/api';
+
+function AddJob({ onBack, onSuccess }) {
+  const [categories, setCategories] = useState([]);
+  const [companyId, setCompanyId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const [formData, setFormData] = useState({
+    jobTitle: '',
+    jobDescription: '',
+    requiredSkills: '',
+    experienceRequired: '',
+    minimumSalary: '',
+    maximumSalary: '',
+    location: '',
+    employmentType: '',
+    vacancies: '',
+    applicationDeadline: '',
+    categoryId: ''
+  });
+
+  useEffect(() => {
+    const loadFormData = async () => {
+      try {
+        const user = JSON.parse(localStorage.getItem('user'));
+
+        if (!user || !user.userId || user.role !== 'RECRUITER') {
+          setError('Please login with a Recruiter account.');
+          return;
+        }
+
+        const profileResponse = await api.get(
+          `/api/recruiter-profiles/user/${user.userId}`
+        );
+
+        const recruiterProfile = profileResponse.data;
+
+        const companyResponse = await api.get(
+          `/api/companies/recruiter/${recruiterProfile.id}`
+        );
+
+        setCompanyId(companyResponse.data.id);
+
+        const categoryResponse = await api.get('/api/job-categories');
+
+        setCategories(
+          categoryResponse.data.filter(category => category.active)
+        );
+
+      } catch (err) {
+        console.error('Add Job Loading Error:', err);
+
+        setError(
+          err.response?.data?.message ||
+          'Unable to load company or job categories.'
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadFormData();
+  }, []);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (!companyId) {
+      setError('Company information is not available.');
+      return;
+    }
+
+    if (!formData.categoryId) {
+      setError('Please select a job category.');
+      return;
+    }
+
+    if (
+      formData.minimumSalary !== '' &&
+      formData.maximumSalary !== '' &&
+      Number(formData.minimumSalary) > Number(formData.maximumSalary)
+    ) {
+      setError('Minimum salary cannot be greater than maximum salary.');
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      const jobData = {
+        jobTitle: formData.jobTitle,
+        jobDescription: formData.jobDescription,
+        requiredSkills: formData.requiredSkills,
+        experienceRequired: formData.experienceRequired,
+        minimumSalary:
+          formData.minimumSalary === ''
+            ? null
+            : Number(formData.minimumSalary),
+        maximumSalary:
+          formData.maximumSalary === ''
+            ? null
+            : Number(formData.maximumSalary),
+        location: formData.location,
+        employmentType: formData.employmentType,
+        vacancies:
+          formData.vacancies === ''
+            ? null
+            : Number(formData.vacancies),
+        applicationDeadline: formData.applicationDeadline || null,
+        company: { id: companyId },
+        category: { id: Number(formData.categoryId) }
+      };
+
+      await api.post('/api/jobs', jobData);
+
+      alert('Job created successfully! It is pending admin approval.');
+
+      if (onSuccess) {
+        onSuccess();
+      }
+
+    } catch (err) {
+      console.error('Create Job Error:', err);
+
+      setError(
+        err.response?.data?.message ||
+        'Unable to create job. Please try again.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="text-center mt-4">
+        <div className="spinner-border text-primary" />
+        <p className="mt-2">Loading job form...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-4">
+
+      <div className="d-flex justify-content-between align-items-center mb-4">
+        <div>
+          <h2 className="fw-bold">Post a New Job</h2>
+          <p className="text-muted">
+            Enter job details to publish a vacancy.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-outline-secondary"
+          onClick={onBack}
+        >
+          Back to My Jobs
+        </button>
+      </div>
+
+      {error && (
+        <div className="alert alert-danger">{error}</div>
+      )}
+
+      <div className="card shadow-sm border-0">
+        <div className="card-body p-4">
+
+          <form onSubmit={handleSubmit}>
+            <div className="row g-3">
+
+              <div className="col-md-6">
+                <label className="form-label">Job Title *</label>
+                <input
+                  type="text"
+                  name="jobTitle"
+                  className="form-control"
+                  value={formData.jobTitle}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Job Category *</label>
+                <select
+                  name="categoryId"
+                  className="form-select"
+                  value={formData.categoryId}
+                  onChange={handleChange}
+                  required
+                >
+                  <option value="">Select Category</option>
+                  {categories.map(category => (
+                    <option key={category.id} value={category.id}>
+                      {category.categoryName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="col-12">
+                <label className="form-label">Job Description</label>
+                <textarea
+                  name="jobDescription"
+                  className="form-control"
+                  rows="4"
+                  value={formData.jobDescription}
+                  onChange={handleChange}
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Required Skills</label>
+                <input
+                  type="text"
+                  name="requiredSkills"
+                  className="form-control"
+                  placeholder="Java, Spring Boot, React"
+                  value={formData.requiredSkills}
+                  onChange={handleChange}
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Experience Required</label>
+                <input
+                  type="text"
+                  name="experienceRequired"
+                  className="form-control"
+                  placeholder="Fresher / 1-2 Years"
+                  value={formData.experienceRequired}
+                  onChange={handleChange}
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Minimum Salary</label>
+                <input
+                  type="number"
+                  name="minimumSalary"
+                  className="form-control"
+                  min="0"
+                  value={formData.minimumSalary}
+                  onChange={handleChange}
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Maximum Salary</label>
+                <input
+                  type="number"
+                  name="maximumSalary"
+                  className="form-control"
+                  min="0"
+                  value={formData.maximumSalary}
+                  onChange={handleChange}
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Location</label>
+                <input
+                  type="text"
+                  name="location"
+                  className="form-control"
+                  placeholder="Pune, Maharashtra"
+                  value={formData.location}
+                  onChange={handleChange}
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Employment Type</label>
+                <select
+                  name="employmentType"
+                  className="form-select"
+                  value={formData.employmentType}
+                  onChange={handleChange}
+                >
+                  <option value="">Select Employment Type</option>
+                  <option value="FULL_TIME">Full Time</option>
+                  <option value="PART_TIME">Part Time</option>
+                  <option value="INTERNSHIP">Internship</option>
+                  <option value="CONTRACT">Contract</option>
+                  <option value="REMOTE">Remote</option>
+                </select>
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Number of Vacancies</label>
+                <input
+                  type="number"
+                  name="vacancies"
+                  className="form-control"
+                  min="1"
+                  value={formData.vacancies}
+                  onChange={handleChange}
+                />
+              </div>
+
+              <div className="col-md-6">
+                <label className="form-label">Application Deadline</label>
+                <input
+                  type="date"
+                  name="applicationDeadline"
+                  className="form-control"
+                  min={new Date().toISOString().split('T')[0]}
+                  value={formData.applicationDeadline}
+                  onChange={handleChange}
+                />
+              </div>
+
+              <div className="col-12 mt-4">
+                <button
+                  type="submit"
+                  className="btn btn-primary px-4"
+                  disabled={saving}
+                >
+                  {saving ? 'Posting Job...' : 'Post Job'}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary ms-2"
+                  onClick={onBack}
+                >
+                  Cancel
+                </button>
+              </div>
+
+            </div>
+          </form>
+
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default AddJob;
